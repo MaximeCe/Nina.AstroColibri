@@ -27,7 +27,15 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka {
             if (string.IsNullOrWhiteSpace(message))
                 return false;
 
-            string m = message.ToLowerInvariant();
+            // librdkafka log lines have the format:
+            //   [thrd:THREAD]: CONNECTION_NAME: actual message
+            // The CONNECTION_NAME contains the security protocol (e.g.
+            // "sasl_ssl://broker:9092/1"), so a naive "sasl" substring check
+            // would match EVERY line from a SASL_SSL connection. Strip the
+            // connection-name prefix and match only against the message body.
+            string m = StripConnectionPrefix(message).ToLowerInvariant();
+            if (m.Length == 0)
+                return false;
 
             // SASL problems (the broker uses SASL_SSL + SCRAM-SHA-512).
             if (m.Contains("sasl") && (m.Contains("fail") || m.Contains("error") || m.Contains("invalid") || m.Contains("denied") || m.Contains("unable")))
@@ -47,6 +55,33 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka {
                 return true;
 
             return false;
+        }
+
+        /// <summary>
+        /// Strips the librdkafka log-line prefix "[thrd:THREAD]: CONNECTION_NAME: "
+        /// so that the security protocol in the connection name (e.g. "sasl_ssl://")
+        /// does not pollute keyword matching. Falls back to the original string if
+        /// the format is not recognized.
+        /// </summary>
+        private static string StripConnectionPrefix(string line) {
+            // Format: "[thrd:...]: ...: <message>" or "[thrd:...]: <message>"
+            int idx = line.IndexOf("]: ");
+            if (idx < 0)
+                return line;
+            string afterBracket = line.Substring(idx + 3);
+            // If what remains starts with a connection name followed by ": ",
+            // strip that too. Connection names look like "sasl_ssl://host:port/id"
+            // or "GroupCoordinator/1" — they never contain "]: ".
+            int secondColon = afterBracket.IndexOf(": ");
+            if (secondColon >= 0 && secondColon < 200) {
+                string candidate = afterBracket.Substring(0, secondColon);
+                // A connection name contains "://" or "/" or is short and alphanumeric.
+                if (candidate.Contains("://") || candidate.Contains("/") ||
+                    (candidate.Length < 60 && !candidate.Contains(" "))) {
+                    return afterBracket.Substring(secondColon + 2);
+                }
+            }
+            return afterBracket;
         }
 
         /// <summary>

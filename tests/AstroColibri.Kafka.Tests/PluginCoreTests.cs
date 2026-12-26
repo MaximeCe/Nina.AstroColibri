@@ -216,6 +216,18 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
         [InlineData("%3|SD | broker.astro-colibri.science:9092 BOOTSTRAP connected")]
         [InlineData("CONNECT")]
         [InlineData("Partition assignment updated")]
+        // Benign librdkafka lifecycle/fetch lines: the connection name contains
+        // "sasl_ssl://" and the message body may contain "fail"/"error", but
+        // these are NOT auth errors. StripConnectionPrefix removes the
+        // connection name before keyword matching, so "sasl" no longer matches.
+        // Regression: these false positives aborted a live smoke test with
+        // "broker rejected the credentials" while auth had succeeded.
+        [InlineData("[thrd:sasl_ssl://broker.astro-colibri.science:9092/bootstrap]: sasl_ssl://broker.astro-colibri.science:9092/bootstrap: Handle is terminating in state DOWN: 2 refcnts (0x7b60ecc85550), 0 toppar(s), 0 active toppar(s), 0 outbufs, 0 waitresps, 0 retrybufs: failed 0 request(s) in retry+outbuf")]
+        [InlineData("[thrd:sasl_ssl://broker.astro-colibri.science:9092/bootstrap]: sasl_ssl://broker.astro-colibri.science:9092/bootstrap: Handle is terminating in state INIT: 1 refcnts (0x7b60ecc85550), 0 toppar(s), 0 active toppar(s), 0 outbufs, 0 waitresps, 0 retrybufs: failed 0 request(s) in retry+outbuf")]
+        [InlineData("[thrd:main]: sasl_ssl://broker.astro-colibri.science:9092/bootstrap: Group \"alice.smoke-1\" FindCoordinator response error: _DESTROY_BROKER: Local: Broker handle destroyed without termination")]
+        [InlineData("[thrd:main]: sasl_ssl://broker.astro-colibri.science:9092/bootstrap: FindCoordinatorRequest failed: Local: Broker handle destroyed without termination: explicit actions Retry")]
+        [InlineData("[thrd:sasl_ssl://broker.astro-colibri.science:9092/1]: sasl_ssl://broker.astro-colibri.science:9092/1: Topic astrocolibri.all.JSON [0] MessageSet size 0, error \"Success\", MaxOffset 30671, LSO 30671, Ver 2/2")]
+        [InlineData("[thrd:sasl_ssl://broker.astro-colibri.science:9092/1]: sasl_ssl://broker.astro-colibri.science:9092/1: astrocolibri.all.JSON [0]: Fetch failed at offset 30671 (leader epoch 8): _PARTITION_EOF")]
         public void IsAuthError_IgnoresNonAuthMessages(string message) {
             Assert.False(KafkaAuthErrorDetector.IsAuthError(message));
         }

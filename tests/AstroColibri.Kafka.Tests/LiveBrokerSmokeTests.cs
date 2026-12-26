@@ -80,7 +80,16 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
                 Password = password,
                 Topic = topic,
                 // Unique per run: a fresh group never depends on stale offsets.
-                GroupIdSuffix = "smoke-" + Guid.NewGuid().ToString("N").Substring(0, 8)
+                GroupIdSuffix = "smoke-" + Guid.NewGuid().ToString("N").Substring(0, 8),
+                // The smoke test must GUARANTEE message reception to validate
+                // the full consume path. The alert topics are event-driven
+                // (no heartbeat), so a "latest" consumer on an idle window
+                // would receive nothing and the test would fail for the wrong
+                // reason. "earliest" starts from the beginning of the broker
+                // retention window (24 h), ensuring existing messages are
+                // fetched immediately. Production code keeps "latest" (the
+                // default) — this override is test-only.
+                AutoOffsetReset = "earliest"
             };
 
             IList<string> problems = settings.Validate();
