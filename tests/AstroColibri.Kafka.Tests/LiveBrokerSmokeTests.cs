@@ -88,6 +88,8 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
 
             List<KafkaAlertMessage> received = new List<KafkaAlertMessage>();
             List<string> transientErrors = new List<string>();
+            List<string> logLines = new List<string>();
+            object logSync = new object();
             string fatalReason = null;
             bool connected = false;
 
@@ -96,6 +98,18 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
                 transport.Connected += () => {
                     connected = true;
                     connectedEvent.Set();
+                };
+
+                // Capture every librdkafka log line (the transport runs with
+                // Debug=all) so that a failure can be diagnosed from the
+                // complete RAW error text instead of the 200-char summary that
+                // KafkaAuthErrorDetector.BuildAuthReason puts in the failure
+                // message. Bounded to keep memory small on long windows.
+                transport.LogEntry += (facility, level, message) => {
+                    lock (logSync) {
+                        if (logLines.Count < 5000)
+                            logLines.Add(message);
+                    }
                 };
 
                 DateTime deadline = DateTime.UtcNow.AddSeconds(windowSeconds);
@@ -129,6 +143,13 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
                 // Give the group-join callback a moment if we just received.
                 connectedEvent.Wait(TimeSpan.FromSeconds(2));
 
+                // Failure diagnostics: dump the COMPLETE raw librdkafka lines
+                // (never truncated) plus every line the auth classifier flags,
+                // so a broker rejection can be root-caused from this output
+                // alone. Sanitized: credential values are replaced by ***.
+                if (fatalReason != null || !connected || received.Count == 0)
+                    DumpFailureDiagnostics(logLines, logSync, username, password);
+
                 Assert.Null(fatalReason);
                 Assert.True(connected,
                     "Kafka group join never completed (broker unreachable or credentials rejected).");
@@ -155,6 +176,46 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
             // is reviewed, so plain console output is sufficient and keeps the
             // test signature simple.
             Console.WriteLine($"[smoke] received={received} adapted={adapted} transientErrors={transient}");
+        }
+
+        /// <summary>
+        /// Prints failure diagnostics from the captured librdkafka log lines:
+        /// every line the auth classifier flags (the COMPLETE raw error text —
+        /// BuildAuthReason truncates its 200-char summary for the UI, which is
+        /// why this dump exists) plus the tail of the log for context.
+        /// Credential values are replaced by *** before printing (absolute
+        /// rule: librdkafka does not log them, but the rule is absolute).
+        /// </summary>
+        private static void DumpFailureDiagnostics(List<string> logLines, object logSync, string username, string password) {
+            List<string> snapshot;
+            lock (logSync) {
+                snapshot = new List<string>(logLines);
+            }
+
+            string Sanitize(string line) {
+                if (line == null)
+                    return null;
+                if (!string.IsNullOrEmpty(username))
+                    line = line.Replace(username, "***");
+                if (!string.IsNullOrEmpty(password))
+                    line = line.Replace(password, "***");
+                return line;
+            }
+
+            Console.WriteLine("[smoke] === failure diagnostics: raw librdkafka lines ===");
+            List<string> flagged = snapshot.FindAll(KafkaAuthErrorDetector.IsAuthError);
+            if (flagged.Count == 0) {
+                Console.WriteLine("[smoke] no line was flagged by KafkaAuthErrorDetector.IsAuthError");
+            } else {
+                Console.WriteLine($"[smoke] {flagged.Count} line(s) flagged by IsAuthError (complete, untruncated):");
+                foreach (string line in flagged.Distinct())
+                    Console.WriteLine("[smoke] RAW: " + Sanitize(line));
+            }
+
+            int tailStart = Math.Max(0, snapshot.Count - 20);
+            Console.WriteLine($"[smoke] last {snapshot.Count - tailStart} of {snapshot.Count} captured log line(s):");
+            for (int i = tailStart; i < snapshot.Count; i++)
+                Console.WriteLine("[smoke] " + Sanitize(snapshot[i]));
         }
 
         private static void CaptureSamplesIfRequested(List<KafkaAlertMessage> received, string topic) {
