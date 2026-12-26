@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using Xunit;
 using ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka;
@@ -224,6 +225,49 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests {
 
             Assert.True(KafkaAlertAdapter.TryAdapt(msg, out KafkaAlertEvent ev, out _));
             Assert.True(ev.Important);
+        }
+
+        [Fact]
+        public void Adapt_FrenchCulture_ProducesInvariantNumbers() {
+            // Culture regression (review fix): JToken.ToString() formats
+            // numbers with the CURRENT culture, so on an fr-FR machine the
+            // adapter used to produce "0,0005" instead of "0.0005" (and
+            // "1,5" instead of "1.5"), silently breaking NormalizeErr's
+            // "-1.0"/"-1" sentinel matching. The adapter must format every
+            // number with the invariant culture regardless of the ambient
+            // culture.
+            CultureInfo previous = CultureInfo.CurrentCulture;
+            try {
+                CultureInfo.CurrentCulture = new CultureInfo("fr-FR");
+
+                // The real GRB fixture carries "err": 0.0005 as a JSON number.
+                KafkaAlertMessage grb = MakeMessage(ReadFixture("kafka_alert_grb.json"), StandardHeaders());
+                Assert.True(KafkaAlertAdapter.TryAdapt(grb, out KafkaAlertEvent grbEv, out _));
+                Assert.Equal("0.0005", grbEv.Err);
+
+                // Float field: 1.5 must stay "1.5", never "1,5".
+                KafkaAlertMessage flux = MakeMessage(
+                    "{\"trigger_id\": \"1\", \"ra\": 0.0, \"dec\": 0.0, \"transient_flux\": 1.5}");
+                Assert.True(KafkaAlertAdapter.TryAdapt(flux, out KafkaAlertEvent fluxEv, out _));
+                Assert.Equal("1.5", fluxEv.TransientFlux);
+
+                // Integer field: large integers must keep full precision (the
+                // adapter casts to long, never through double) and use the
+                // invariant decimal point. 2^53+1 is not representable as a
+                // double, so a double round-trip would yield ...992.
+                KafkaAlertMessage bigInt = MakeMessage(
+                    "{\"trigger_id\": \"1\", \"ra\": 0.0, \"dec\": 0.0, \"err\": 9007199254740993}");
+                Assert.True(KafkaAlertAdapter.TryAdapt(bigInt, out KafkaAlertEvent bigEv, out _));
+                Assert.Equal("9007199254740993", bigEv.Err);
+
+                // The "-1.0" sentinel must still normalize under fr-FR.
+                KafkaAlertMessage sentinel = MakeMessage(
+                    "{\"trigger_id\": \"1\", \"ra\": 0.0, \"dec\": 0.0, \"err\": -1.0}");
+                Assert.True(KafkaAlertAdapter.TryAdapt(sentinel, out KafkaAlertEvent sentinelEv, out _));
+                Assert.Equal("", sentinelEv.Err);
+            } finally {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]

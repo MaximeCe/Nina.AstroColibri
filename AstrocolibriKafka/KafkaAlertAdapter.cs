@@ -170,10 +170,21 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka {
                 DateTime dt = ((DateTime)value);
                 return dt.ToString("yyyy-MM-dd'T'HH:mm:ss.FFF", CultureInfo.InvariantCulture);
             }
-            if (value.Type == JTokenType.Integer || value.Type == JTokenType.Float)
-                // JToken.ToString() formats numbers with the invariant culture
-                // (JSON is culture-independent by design).
-                return value.ToString();
+            if (value.Type == JTokenType.Integer) {
+                // JToken.ToString() formats numbers with the CURRENT culture
+                // (e.g. "0,0005" on an fr-FR machine), which would corrupt the
+                // string contract of this pipeline (NormalizeErr matches the
+                // "-1.0"/"-1" sentinels with an invariant decimal point).
+                // Format with the invariant culture; cast to long (not double)
+                // so large integers such as trigger ids keep full precision.
+                return ((long)value).ToString(CultureInfo.InvariantCulture);
+            }
+            if (value.Type == JTokenType.Float) {
+                // Invariant culture for the same reason as above. The default
+                // double formatting yields the shortest faithful representation
+                // (0.0005 -> "0.0005", 1.5 -> "1.5").
+                return ((double)value).ToString(CultureInfo.InvariantCulture);
+            }
             if (value.Type == JTokenType.Boolean)
                 return value.ToString().ToLowerInvariant();
             return null;
