@@ -38,5 +38,20 @@
     <Setting Name="CheckMinutes" Type="System.Int32" Scope="User">
       <Value Profile="(Default)">60</Value>
     </Setting>
+    <Setting Name="KafkaAlertSource" Type="System.String" Scope="User">
+      <Value Profile="(Default)">Auto</Value>
+    </Setting>
+    <Setting Name="KafkaUsername" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="KafkaPassword" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
+    <Setting Name="KafkaTopic" Type="System.String" Scope="User">
+      <Value Profile="(Default)">astrocolibri.all.JSON</Value>
+    </Setting>
+    <Setting Name="KafkaGroupIdSuffix" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
   </Settings>
 </SettingsFile>

@@ -38,6 +38,11 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriOptions {
             testMode = optionsAccessor.GetValueBoolean(nameof(TestMode), Properties.Settings.Default.Testmode);
             saveSequence = optionsAccessor.GetValueBoolean(nameof(SaveSequence), Properties.Settings.Default.SaveSequence);
             dsoTemplate = optionsAccessor.GetValueString(nameof(DsoTemplate), Properties.Settings.Default.DSOTemplate);
+            alertSource = optionsAccessor.GetValueString(nameof(AlertSource), Properties.Settings.Default.KafkaAlertSource);
+            kafkaUsername = optionsAccessor.GetValueString(nameof(KafkaUsername), Properties.Settings.Default.KafkaUsername);
+            kafkaPassword = optionsAccessor.GetValueString(nameof(KafkaPassword), Properties.Settings.Default.KafkaPassword);
+            kafkaTopic = optionsAccessor.GetValueString(nameof(KafkaTopic), Properties.Settings.Default.KafkaTopic);
+            kafkaGroupIdSuffix = optionsAccessor.GetValueString(nameof(KafkaGroupIdSuffix), Properties.Settings.Default.KafkaGroupIdSuffix);
         }
 
         private string uid;
@@ -210,6 +215,106 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriOptions {
                     ac.RaisePropertyChanged();
                 }
             }
+        }
+
+        private string alertSource = "Auto";
+
+        /// <summary>
+        /// Alert source selection: "Auto" (try Kafka, fall back to REST),
+        /// "Kafka" (real-time Kafka stream only) or "Rest" (legacy polling).
+        /// </summary>
+        public string AlertSource {
+            get => alertSource;
+            set {
+                string parsed = AstrocolibriKafka.KafkaAlertSourceParser.Parse(value, AstrocolibriKafka.KafkaAlertSource.Auto).ToString();
+                if (alertSource != parsed) {
+                    Logger.Debug($"Set Alert Source={parsed}");
+                    alertSource = parsed;
+                    optionsAccessor.SetValueString(nameof(AlertSource), alertSource);
+                    ac.RaisePropertyChanged();
+                }
+            }
+        }
+
+        private string kafkaUsername = "";
+
+        /// <summary>Astro-COLIBRI user name for the Kafka broker (also the group-id prefix).</summary>
+        public string KafkaUsername {
+            get => kafkaUsername;
+            set {
+                if (kafkaUsername != value) {
+                    Logger.Debug("Set Kafka Username");
+                    kafkaUsername = value;
+                    optionsAccessor.SetValueString(nameof(KafkaUsername), kafkaUsername);
+                    ac.RaisePropertyChanged();
+                }
+            }
+        }
+
+        private string kafkaPassword = "";
+
+        /// <summary>
+        /// Astro-COLIBRI password for the Kafka broker. Stored like the other
+        /// plugin settings (PluginOptionsAccessor) but NEVER logged.
+        /// </summary>
+        public string KafkaPassword {
+            get => kafkaPassword;
+            set {
+                if (kafkaPassword != value) {
+                    Logger.Debug("Set Kafka Password"); // value intentionally not logged
+                    kafkaPassword = value;
+                    optionsAccessor.SetValueString(nameof(KafkaPassword), kafkaPassword);
+                    ac.RaisePropertyChanged();
+                }
+            }
+        }
+
+        private string kafkaTopic = AstrocolibriKafka.KafkaTopics.DefaultTopic;
+
+        /// <summary>Kafka topic to consume (see <see cref="AstrocolibriKafka.KafkaTopics"/>).</summary>
+        public string KafkaTopic {
+            get => kafkaTopic;
+            set {
+                string topic = string.IsNullOrWhiteSpace(value) ? AstrocolibriKafka.KafkaTopics.DefaultTopic : value.Trim();
+                if (kafkaTopic != topic) {
+                    Logger.Debug($"Set Kafka Topic={topic}");
+                    kafkaTopic = topic;
+                    optionsAccessor.SetValueString(nameof(KafkaTopic), kafkaTopic);
+                    ac.RaisePropertyChanged();
+                }
+            }
+        }
+
+        private string kafkaGroupIdSuffix = "";
+
+        /// <summary>
+        /// Suffix appended to the user name to form the consumer group id
+        /// (broker ACL requires the group id to start with "&lt;username&gt;.").
+        /// </summary>
+        public string KafkaGroupIdSuffix {
+            get => kafkaGroupIdSuffix;
+            set {
+                if (kafkaGroupIdSuffix != value) {
+                    Logger.Debug("Set Kafka Group Id Suffix");
+                    kafkaGroupIdSuffix = value;
+                    optionsAccessor.SetValueString(nameof(KafkaGroupIdSuffix), kafkaGroupIdSuffix);
+                    ac.RaisePropertyChanged();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Builds the platform independent Kafka connection settings from the
+        /// current options. Credential-free description via
+        /// <see cref="AstrocolibriKafka.KafkaConnectionSettings.Describe"/>.
+        /// </summary>
+        public AstrocolibriKafka.KafkaConnectionSettings BuildKafkaSettings() {
+            return new AstrocolibriKafka.KafkaConnectionSettings {
+                Username = KafkaUsername ?? "",
+                Password = KafkaPassword ?? "",
+                Topic = string.IsNullOrWhiteSpace(KafkaTopic) ? AstrocolibriKafka.KafkaTopics.DefaultTopic : KafkaTopic.Trim(),
+                GroupIdSuffix = KafkaGroupIdSuffix ?? ""
+            };
         }
     }
 }

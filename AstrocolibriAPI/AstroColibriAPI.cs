@@ -335,6 +335,68 @@ namespace ChristophNieswand.NINA.Astrocolibri.AstrocolibriAPI {
                 });
         }
 
+        /// <summary>
+        /// Inserts a real-time alert received from the Astro-COLIBRI Kafka
+        /// stream into the event pipeline (additive; the REST path above is
+        /// untouched). Reuses the same visibility analysis as the REST path
+        /// and inserts the event at the top of the list (newest first).
+        /// Called by <see cref="AstrocolibriKafka.AstroColibriKafkaService"/>
+        /// on the UI thread context it sets up itself.
+        /// </summary>
+        public void InsertKafkaEvent(AstrocolibriKafka.KafkaAlertEvent ev) {
+            if (ev == null)
+                return;
+
+            try {
+                string name = string.IsNullOrWhiteSpace(ev.SourceName) ? (ev.TriggerId ?? "Kafka event") : ev.SourceName;
+                string triggerId = string.IsNullOrWhiteSpace(ev.TriggerId) ? (ev.EventId ?? name) : ev.TriggerId;
+
+                DeepSkyObject dso = new DeepSkyObject(triggerId, new Coordinates(ev.Ra, ev.Dec, Epoch.J2000, Coordinates.RAType.Degrees), "", Astrocolibri.AstroColibriOptions.profileService.ActiveProfile.AstrometrySettings.Horizon);
+                dso.Name = name;
+
+                double[] altaz = GetAltitude(ev.Ra, ev.Dec);
+                double alt = altaz[0];
+                string visibility;
+
+                if (IsNeverVisible(ev.Dec)) {
+                    Notification.ShowSuccess("Kafka event " + name + " is NEVER visible and will be ignored! Declination: " + ev.Dec);
+                    Logger.Info("Kafka event " + name + " is NEVER visible and will be ignored! Declination: " + ev.Dec);
+                    return;
+                }
+
+                if (IsVisibleNow(altaz)) {
+                    Notification.ShowWarning("Kafka event " + name + " is visible! Altitude now: " + alt, new TimeSpan(0, 10, 0, 0));
+                    Logger.Info("Kafka event " + name + " is visible! Altitude now: " + alt);
+                    visibility = "Visible now";
+                } else if (IsVisibleAtNight(dso)) {
+                    Notification.ShowInformation("Kafka event " + name + " is currently not visible, but becomes visible during nighttime: Altitude now: " + alt, new TimeSpan(0, 10, 0, 0));
+                    Logger.Info("Kafka event " + name + " becomes visible during nighttime: " + alt);
+                    visibility = "Visible at night";
+                } else {
+                    // Mirror the REST path: daytime-only events are not inserted.
+                    Notification.ShowSuccess("Kafka event " + name + " is currently not visible and is visible only during daytime: Altitude now: " + alt);
+                    Logger.Info("Kafka event " + name + " is not visible (daytime only): " + alt);
+                    return;
+                }
+
+                // The Kafka alert JSON carries no image/results URLs; the GCN
+                // circular URL (ev.Url) is the best available link. Empty
+                // strings (not null) keep the AstroColibriEvent Uri handling safe.
+                string linkUrl = ev.Url ?? "";
+                string eventUrl = ev.EventUrl ?? "";
+
+                System.Windows.Application.Current.Dispatcher.Invoke((Action)delegate {
+                    ACEvents.Insert(0, new AstroColibriEvent(dso, triggerId, linkUrl, linkUrl, linkUrl, eventUrl, ev.Classification, ev.Type, ev.AlertType, ev.Time, ev.TransientFlux, ev.TransientFluxUnits, "", visibility));
+                });
+
+                LatestTransient = dso;
+                HasNoTransient = false;
+                Astrocolibri.AstroColibriDockable.UpdateTargetInfo();
+            } catch (Exception ex) {
+                Logger.Error(ex);
+            }
+        }
+
         public void RemoveEvent(DeepSkyObject dso) {
             System.Windows.Application.Current.Dispatcher.Invoke((Action)delegate {
                 AstroColibriEvent toRemove = null;

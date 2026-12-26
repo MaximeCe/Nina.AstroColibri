@@ -1,7 +1,8 @@
 ﻿<ResourceDictionary
     x:Class="ChristophNieswand.NINA.Astrocolibri.AstrocolibriOptions.AstrocolibriOptionsTemplates"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ak="clr-namespace:ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka">
     <DataTemplate x:Key="AstroColibri_Options">
         <StackPanel Orientation="Vertical">
             <DockPanel Margin="0,5,0,0" LastChildFill="False">
@@ -163,6 +164,87 @@
                     VerticalAlignment="Center"
                     DockPanel.Dock="Left"
                     Text="minutes. Minimum is 10 minutes, maximum is 1440 minutes (24 hours)." />
+            </DockPanel>
+            <Separator Margin="0,15,0,5" />
+            <TextBlock
+                Margin="0,5,0,5"
+                TextWrapping="Wrap"
+                Text="Real-time alerts (Astro-COLIBRI Kafka stream). Auto uses the Kafka stream and falls back to REST polling when no credentials are configured or the connection fails. Kafka credentials are your Astro-COLIBRI user id and password; the consumer group id must start with your user id followed by a dot (broker requirement)." />
+            <DockPanel Margin="0,5,0,0" LastChildFill="False">
+                <TextBlock
+                    Width="300"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="Alert source" />
+                <ComboBox
+                    Width="150"
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    ItemsSource="{x:Static ak:KafkaAlertSourceParser.Names}"
+                    SelectedItem="{Binding AstroColibriOptions.AlertSource}" />
+            </DockPanel>
+            <DockPanel Margin="0,5,0,0" LastChildFill="False">
+                <TextBlock
+                    Width="300"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="Kafka topic" />
+                <ComboBox
+                    Width="300"
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    ItemsSource="{x:Static ak:KafkaTopics.Selectable}"
+                    SelectedItem="{Binding AstroColibriOptions.KafkaTopic}" />
+            </DockPanel>
+            <DockPanel Margin="0,5,0,0" LastChildFill="False">
+                <TextBlock
+                    Width="300"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="Kafka user name" />
+                <TextBox
+                    MinWidth="75"
+                    MaxWidth="700"
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="{Binding AstroColibriOptions.KafkaUsername}" />
+            </DockPanel>
+            <DockPanel Margin="0,5,0,0" LastChildFill="False">
+                <TextBlock
+                    Width="300"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="Kafka password" />
+                <PasswordBox
+                    MinWidth="75"
+                    MaxWidth="700"
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Loaded="KafkaPasswordLoaded"
+                    PasswordChanged="KafkaPasswordChanged" />
+            </DockPanel>
+            <DockPanel Margin="0,5,0,0" LastChildFill="False">
+                <TextBlock
+                    Width="300"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="Kafka group id suffix" />
+                <TextBox
+                    MinWidth="75"
+                    MaxWidth="700"
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="{Binding AstroColibriOptions.KafkaGroupIdSuffix}" />
+                <TextBlock
+                    Margin="5,0,0,0"
+                    VerticalAlignment="Center"
+                    DockPanel.Dock="Left"
+                    Text="= &lt;user&gt;.&lt;suffix&gt; (leave empty for a plain &lt;user&gt;. group)" />
             </DockPanel>
             <DockPanel Margin="0,5,0,0" LastChildFill="False">
                 <Button
