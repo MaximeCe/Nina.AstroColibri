@@ -166,5 +166,65 @@ namespace ChristophNieswand.NINA.Astrocolibri.Properties {
                 this["CheckMinutes"] = value;
             }
         }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("Auto")]
+        public string KafkaAlertSource {
+            get {
+                return ((string)(this["KafkaAlertSource"]));
+            }
+            set {
+                this["KafkaAlertSource"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string KafkaUsername {
+            get {
+                return ((string)(this["KafkaUsername"]));
+            }
+            set {
+                this["KafkaUsername"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string KafkaPassword {
+            get {
+                return ((string)(this["KafkaPassword"]));
+            }
+            set {
+                this["KafkaPassword"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("astrocolibri.all.JSON")]
+        public string KafkaTopic {
+            get {
+                return ((string)(this["KafkaTopic"]));
+            }
+            set {
+                this["KafkaTopic"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string KafkaGroupIdSuffix {
+            get {
+                return ((string)(this["KafkaGroupIdSuffix"]));
+            }
+            set {
+                this["KafkaGroupIdSuffix"] = value;
+            }
+        }
     }
 }

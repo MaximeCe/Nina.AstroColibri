@@ -18,7 +18,15 @@
     <None Remove="Resources\LatestEvents_TestSet.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The test project lives under tests/ with its own csproj; keep the
+         default SDK glob from pulling test sources into the plugin assembly. -->
+    <Compile Remove="tests/**" />
+    <None Remove="tests/**" />
+    <EmbeddedResource Remove="tests/**" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="NINA.Plugin" Version="3.2.0.9001" />
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
   </ItemGroup>
   <ItemGroup>
     <Compile Update="Properties\Settings.Designer.cs">
@@ -41,7 +49,10 @@
     <Resource Include="Resources\PNG\COLIBRI_Logo400bwBinary.png" />
   </ItemGroup>
   <PropertyGroup />
-  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+  <!-- Developer convenience: copy the built plugin into the local NINA plugins
+       folder. Windows-only (uses cmd/xcopy and %localappdata%); skipped on the
+       Linux build host so `dotnet build` succeeds there. -->
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent" Condition="'$(OS)' == 'Windows_NT'">
     <Exec Command="&#xD;&#xA;if not exist &quot;%25localappdata%25\NINA\Plugins\3.0.0&quot; (&#xD;&#xA;  echo &quot;Creating $(PlatformName) Plugins folder&quot;&#xD;&#xA;  mkdir &quot;%25localappdata%25\NINA\Plugins\3.0.0&quot;&#xD;&#xA;)&#xD;&#xA;if not exist &quot;%25localappdata%25\NINA\Plugins\3.0.0\$(TargetName)&quot; (&#xD;&#xA;  echo &quot;Creating $(PlatformName) Plugins $(TargetName) folder&quot;&#xD;&#xA;  mkdir &quot;%25localappdata%25\NINA\Plugins\3.0.0\$(TargetName)&quot;&#xD;&#xA;)&#xD;&#xA;&#xD;&#xA;echo &quot;Copying $(PlatformName) $(TargetFileName)&quot;&#xD;&#xA;xcopy &quot;$(TargetPath)&quot; &quot;%25localappdata%25\NINA\Plugins\3.0.0\$(TargetName)&quot; /h/i/c/k/e/r/y&#xD;&#xA;  " />
   </Target>
 </Project>

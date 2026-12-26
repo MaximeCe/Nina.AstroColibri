@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>ChristophNieswand.NINA.Astrocolibri.AstrocolibriKafka.Tests</RootNamespace>
+    <AssemblyName>Astrocolibri.Kafka.Tests</AssemblyName>
+    <!-- The plugin logic under test must stay free of NINA/Windows-only types
+         (AGENTS.md "Build & test"); this plain net8.0 project proves it by
+         compiling the platform independent files directly on Linux. -->
+  </PropertyGroup>
+
+  <!-- Platform independent plugin logic, compiled in via linked files so the
+       unit tests run with `dotnet test` on any OS without NINA or a broker.
+       AstrocolibriKafkaService.cs (NINA glue) and the options UI are
+       deliberately NOT linked here. -->
+  <ItemGroup>
+    <Compile Include="../../AstrocolibriKafka/KafkaAlertSource.cs" Link="Plugin/KafkaAlertSource.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaTopics.cs" Link="Plugin/KafkaTopics.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaConnectionSettings.cs" Link="Plugin/KafkaConnectionSettings.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaAlertMessage.cs" Link="Plugin/KafkaAlertMessage.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaAlertEvent.cs" Link="Plugin/KafkaAlertEvent.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaAlertAdapter.cs" Link="Plugin/KafkaAlertAdapter.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaAlertDeduplicator.cs" Link="Plugin/KafkaAlertDeduplicator.cs" />
+    <Compile Include="../../AstrocolibriKafka/IKafkaTransport.cs" Link="Plugin/IKafkaTransport.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaConsumerLoop.cs" Link="Plugin/KafkaConsumerLoop.cs" />
+    <Compile Include="../../AstrocolibriKafka/AlertSourceManager.cs" Link="Plugin/AlertSourceManager.cs" />
+    <Compile Include="../../AstrocolibriKafka/KafkaAuthErrorDetector.cs" Link="Plugin/KafkaAuthErrorDetector.cs" />
+    <!-- The production transport only references Confluent.Kafka plus the
+         platform independent DTOs above, so the opt-in live smoke test can
+         exercise the real client (and librdkafka native assets) on Linux. -->
+    <Compile Include="../../AstrocolibriKafka/Confluent/ConfluentKafkaTransport.cs" Link="Plugin/ConfluentKafkaTransport.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Confluent.Kafka" Version="2.16.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

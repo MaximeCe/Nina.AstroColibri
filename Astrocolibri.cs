@@ -27,6 +27,12 @@ namespace ChristophNieswand.NINA.Astrocolibri {
 
         public static AstrocolibriDockables.AstrocolibriDockable AstroColibriDockable { get; set; } = null;
 
+        /// <summary>
+        /// Kafka real-time alert service (Auto/Kafka/REST source selection).
+        /// Null when the plugin runs in pure REST mode without Kafka support.
+        /// </summary>
+        public static AstrocolibriKafka.AstroColibriKafkaService KafkaService { get; private set; } = null;
+
         #endregion Members
 
         #region Constructor
@@ -48,12 +54,33 @@ namespace ChristophNieswand.NINA.Astrocolibri {
             this.profileService.ProfileChanged += ProfileService_ProfileChanged;
 
             OpenJSONFolderDiagCommand = new GalaSoft.MvvmLight.Command.RelayCommand(OpenJSONFolderDiag);
+
+            // Real-time Kafka alert source (Auto/Kafka/REST). Degrades to the
+            // existing REST polling when no credentials are configured.
+            RestartKafkaService();
+        }
+
+        /// <summary>
+        /// (Re)creates and starts the Kafka alert service. Called at startup
+        /// and after a profile change (options are per profile).
+        /// </summary>
+        private void RestartKafkaService() {
+            try {
+                KafkaService?.Stop();
+                KafkaService = new AstrocolibriKafka.AstroColibriKafkaService(this, AstroColibriOptions);
+                KafkaService.Start();
+            } catch (Exception ex) {
+                Logger.Error(ex);
+            }
         }
 
         #endregion Constructor
 
         public override Task Teardown() {
             profileService.ProfileChanged -= ProfileService_ProfileChanged;
+
+            KafkaService?.Stop();
+            KafkaService = null;
 
             return base.Teardown();
         }
@@ -69,6 +96,14 @@ namespace ChristophNieswand.NINA.Astrocolibri {
             RaisePropertyChanged(nameof(AstroColibriOptions.TestMode));
             RaisePropertyChanged(nameof(AstroColibriOptions.SaveSequence));
             RaisePropertyChanged(nameof(AstroColibriOptions.DsoTemplate));
+            RaisePropertyChanged(nameof(AstroColibriOptions.AlertSource));
+            RaisePropertyChanged(nameof(AstroColibriOptions.KafkaUsername));
+            RaisePropertyChanged(nameof(AstroColibriOptions.KafkaTopic));
+            RaisePropertyChanged(nameof(AstroColibriOptions.KafkaGroupIdSuffix));
+
+            // Options are per profile: restart the Kafka service so the new
+            // profile's alert source / credentials take effect.
+            RestartKafkaService();
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
