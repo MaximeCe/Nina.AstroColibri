@@ -1,0 +1,17 @@
+{
+  "trigger_id": "1306404",
+  "source_name": "Invisible Target",
+  "ra": 217.5001,
+  "dec": -35.0249,
+  "type": "grb",
+  "alert_type": "XRT_Pos",
+  "classification": "",
+  "time": "2025-04-24T06:56:47.00",
+  "timestamp": 1745477807000.0,
+  "url": "https://gcn.nasa.gov/circulars/40228",
+  "event_url": "",
+  "transient_flux": "None",
+  "transient_flux_units": "",
+  "err": 0.0005,
+  "observatory": "swift"
+}
